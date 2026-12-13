@@ -6,6 +6,10 @@ Alle nennenswerten Änderungen stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+### Hinzugefügt
+- Jede neue Version erscheint als GitHub-Release mit den Änderungen aus diesem CHANGELOG. Der Workflow legt es an,
+  sobald die Images veröffentlicht sind.
+
 ### Geändert
 - Doku zu Wenn-Blöcken und Aufzeichnungspause ergänzt: Funktionsliste in beiden READMEs, Teststand in `docs/entwicklung.md`,
   Sicherheits- und Grenzen-Seite sowie ein Eintrag in `docs/fehlersuche.md`.

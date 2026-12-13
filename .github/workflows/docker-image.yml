@@ -1,14 +1,14 @@
 name: Docker-Images bauen
 
 # Baut die Images bei Änderungen an der Anwendung und veröffentlicht sie in der
-# GitHub Container Registry:
+# GitHub Container Registry, bei einem Versions-Tag zusätzlich das GitHub-Release:
 #
 #   ghcr.io/<owner>/settings-switcher-runner     führt ein Profil aus (siehe run.sh)
 #   ghcr.io/<owner>/settings-switcher-recorder   Editor mit Live-Browser
 #   ghcr.io/<owner>/settings-switcher-editor     Editor ohne Browser
 #
 #   Push auf main (Quellen, VERSION, dieser Workflow)  ->  Tags: latest, sha-<kurz>
-#   Git-Tag vX.Y.Z                                     ->  Tags: X.Y.Z, X.Y, latest
+#   Git-Tag vX.Y.Z                                     ->  Tags: X.Y.Z, X.Y, latest; danach GitHub-Release
 #   Pull Request (Quellen, VERSION)                    ->  nur bauen, nichts veröffentlichen
 #   Manuell (Actions -> Run workflow)                  ->  wie Push auf main
 #
@@ -27,6 +27,7 @@ on:
       - "requirements-dev.txt"
       - "VERSION"
       - ".github/workflows/docker-image.yml"
+      - ".github/release_notes.py"
   pull_request:
     paths:
       - "runner/**"
@@ -36,6 +37,7 @@ on:
       - "requirements-dev.txt"
       - "VERSION"
       - ".github/workflows/docker-image.yml"
+      - ".github/release_notes.py"
   workflow_dispatch:
 
 # Pro Branch/Tag nur ein Lauf; ein neuerer Push bricht den laufenden Build ab.
@@ -135,3 +137,28 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  # Nur bei einem Versions-Tag und erst, wenn alle drei Images veröffentlicht sind.
+  release:
+    needs: [pruefen, build]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Repo auschecken
+        uses: actions/checkout@v7
+
+      - name: GitHub-Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.pruefen.outputs.version }}
+        run: |
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            echo "Release ${GITHUB_REF_NAME} existiert schon."
+            exit 0
+          fi
+          python3 .github/release_notes.py "${VERSION}" > "${RUNNER_TEMP}/notes.md"
+          gh release create "${GITHUB_REF_NAME}" --verify-tag \
+            --title "Settings Switcher ${VERSION}" --notes-file "${RUNNER_TEMP}/notes.md"

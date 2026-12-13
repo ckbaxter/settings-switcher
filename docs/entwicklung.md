@@ -48,7 +48,7 @@ ist aber nicht umgesetzt.
 ## Image-Workflow und Registry
 
 Der Workflow [`docker-image.yml`](../.github/workflows/docker-image.yml) baut bei Änderungen an `runner/`, `editor/`,
-`recorder/`, `shared/`, `requirements-dev.txt`, `VERSION` oder am Workflow selbst drei Images und veröffentlicht sie in
+`recorder/`, `shared/`, `requirements-dev.txt`, `VERSION`, am Workflow selbst oder an `.github/release_notes.py` drei Images und veröffentlicht sie in
 der GitHub Container Registry (`<owner>` ist der GitHub-Benutzer oder die Organisation, der das Repo gehört):
 
 | Image | Inhalt |
@@ -60,7 +60,7 @@ der GitHub Container Registry (`<owner>` ist der GitHub-Benutzer oder die Organi
 | Auslöser | Tags |
 | --- | --- |
 | Push auf `main` | `latest`, `sha-<kurz>` |
-| Git-Tag `vX.Y.Z` (muss zur Datei `VERSION` passen, sonst bricht der Lauf ab) | `X.Y.Z`, `X.Y`, `latest` |
+| Git-Tag `vX.Y.Z` (muss zur Datei `VERSION` passen, sonst bricht der Lauf ab) | `X.Y.Z`, `X.Y`, `latest`; danach das [GitHub-Release](#versionierung-und-releases) |
 | Pull Request | nur Bauen, keine Veröffentlichung |
 | Manuell (Actions → Run workflow) | wie Push auf `main` |
 
@@ -96,7 +96,12 @@ Vor dem Merge: `python3 -m pytest`. Pull Requests, die Quellen oder die Dockerfi
      - `make release V=X.Y.Z`: Version als Parameter; das Ziel setzt `VERSION` selbst.
      - `make release` (ohne `V`): Die Version kommt aus der Datei `VERSION`, die du vorher erhöht und committet hast. Der
        Tag `vX.Y.Z` wird daraus gebaut.
-  3. Den Workflow-Lauf zum Tag abwarten (er veröffentlicht `X.Y.Z`), dann auf dem Host `make pull` und neu starten.
+  3. Den Workflow-Lauf zum Tag abwarten (er veröffentlicht `X.Y.Z` und legt das GitHub-Release an), dann auf dem Host
+     `make pull` und neu starten.
+
+  Das GitHub-Release „Settings Switcher X.Y.Z“ entsteht im Workflow, sobald alle drei Images veröffentlicht sind. Sein
+  Text ist der Abschnitt `## [X.Y.Z]` aus dem CHANGELOG (`.github/release_notes.py`). Ein schon vorhandenes Release
+  bleibt unverändert.
 
   `make release` prüft zuerst, dass der Branch `main` ist und der Arbeitsbaum sauber, und holt dann selbst mit
   `git pull --ff-only origin main` den Stand von `origin` (ein `git pull` vorher ist nicht nötig; der Pull bricht ab, wenn
