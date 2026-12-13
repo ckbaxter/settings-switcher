@@ -131,4 +131,4 @@ release: ## Release erstellen: make release [V=X.Y.Z] (ohne V: Version aus der D
 	git push --follow-tags origin main \
 		|| { if [ "$$committed" = 1 ]; then undo="git tag -d v$$new && git reset --hard HEAD~1"; else undo="git tag -d v$$new"; fi; \
 			echo "Fehler beim Push. Lokal sind der Tag v$$new und gegebenenfalls der Release-Commit angelegt. Zurücknehmen: $$undo"; exit 1; }; \
-	echo "Release v$$new gepusht. Workflow-Lauf abwarten (veröffentlicht $$new und latest), danach auf dem Host: make pull"
+	echo "Release v$$new gepusht. Workflow-Lauf abwarten (veröffentlicht $$new und latest, legt das GitHub-Release an), danach auf dem Host: make pull"
