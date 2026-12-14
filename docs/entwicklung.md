@@ -119,6 +119,15 @@ Vor dem Merge: `python3 -m pytest`. Pull Requests, die Quellen oder die Dockerfi
   Ohne `make` von Hand: `VERSION` erhöhen, Abschnitt umbenennen, committen,
   `git tag -a vX.Y.Z -m "Settings Switcher X.Y.Z"`, `git push --follow-tags`.
 
+### Abhängigkeits-Release
+
+Gemergte Dependabot-Updates veröffentlicht der Workflow
+[`dependency-release.yml`](../.github/workflows/dependency-release.yml) selbst: montags um 17:17 UTC oder per
+*Actions → Abhängigkeits-Release → Run workflow* (mit Option für einen Probelauf). Er erhöht die Patch-Version,
+ergänzt den CHANGELOG (vorhandene Einträge unter „Unreleased“ wandern mit), taggt und startet den Image-Build samt
+GitHub-Release. Wurde seit dem letzten Tag im Image mehr geändert als Versionen und Base Images, tut er nichts und
+schreibt eine Warnung; dann wie gewohnt mit `make release`.
+
 ## Regeln für Änderungen
 
 - Erlaubte Hosts kommen nur aus `SWITCHER_ALLOWED_HOSTS`, nie aus einem Profil.
