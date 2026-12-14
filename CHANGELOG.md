@@ -6,11 +6,14 @@ Alle nennenswerten Änderungen stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-14
+
 ### Hinzugefügt
 - Jede neue Version erscheint als GitHub-Release mit den Änderungen aus diesem CHANGELOG. Der Workflow legt es an,
   sobald die Images veröffentlicht sind.
 
 ### Geändert
+- Abhängigkeiten aktualisiert: playwright 1.64.0 → 1.65.2, fastapi 0.146.0 → 0.165.0, websockets 17.2 → 17.4, Basis-Image mcr.microsoft.com/playwright/python:v1.64.0-noble → mcr.microsoft.com/playwright/python:v1.65.2-noble, Basis-Image python:3.14-slim → python:3.15-slim.
 - Doku zu Wenn-Blöcken und Aufzeichnungspause ergänzt: Funktionsliste in beiden READMEs, Teststand in `docs/entwicklung.md`,
   Sicherheits- und Grenzen-Seite sowie ein Eintrag in `docs/fehlersuche.md`.
 
