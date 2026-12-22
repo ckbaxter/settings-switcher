@@ -6,6 +6,8 @@ Alle nennenswerten Änderungen stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-22
+
 ### Behoben
 - Editor: Wer direkt nach dem Verbinden auf „Neues Profil“ klickte, landete wieder in der Übersicht. Der Knopf ist jetzt
   erst aktiv, wenn die Profilliste geladen ist.
