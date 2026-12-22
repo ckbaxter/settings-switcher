@@ -65,8 +65,8 @@ der GitHub Container Registry (`<owner>` ist der GitHub-Benutzer oder die Organi
 | Manuell (Actions → Run workflow) | wie Push auf `main` |
 
 Vor dem Bauen prüft der Workflow, dass der Playwright-Pin zum Playwright-Image in den Dockerfiles passt
-(`tests/test_versions.py`), führt alle Tests aus und startet jedes Image einmal. Gebaut wird für `linux/amd64`. Änderungen an der Doku, am Makefile, an den READMEs oder an
-`tests/` lösen keinen Build aus.
+(`tests/test_versions.py`), führt alle Tests aus und startet jedes Image einmal. Gebaut wird für `linux/amd64`. Änderungen an der Doku, am Makefile und an den READMEs
+lösen keinen Build aus, Änderungen an `tests/` nur im Pull Request.
 
 Ein neu angelegtes Paket ist zunächst **privat**, auch bei einem öffentlichen Repo. Soll es ohne Anmeldung ladbar sein,
 die Sichtbarkeit in den Paket-Einstellungen auf GitHub ändern.

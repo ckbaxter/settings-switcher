@@ -53,6 +53,8 @@ def connect(page, url):
     page.goto(url)
     page.fill("#token", TOKEN)
     page.click("text=Verbinden")
+    # Erst mit der Übersicht ist das Verbinden fertig. Ein früherer Klick auf „Neues Profil“ würde wieder verdeckt.
+    expect(page.locator("#overview")).to_be_visible()
     expect(page.locator("#new-profile")).to_be_enabled()
 
 
