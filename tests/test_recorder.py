@@ -380,7 +380,7 @@ def test_scroll_values_are_clamped_and_validated(server):
         drain(s)
         await s.handle({"t": "scroll", "dx": 0, "dy": 10**9})
         clamped = await scroll_pos(s, [0, 2000])
-        ok_events = drain(s)
+        ok_events = [e for e in drain(s) if e["t"] != "blocked"]  # das Tracker-Bild kann noch nachlaufen
         for bad in (
             {"dx": "5"},
             {"dy": True},
@@ -395,7 +395,7 @@ def test_scroll_values_are_clamped_and_validated(server):
     clamped, ok_events, bad_events, final = run_session(server, scenario)
     assert clamped == [0, 2000]
     assert ok_events == []
-    assert [e["t"] for e in bad_events] == ["error"] * 6
+    assert [e["t"] for e in bad_events if e["t"] != "blocked"] == ["error"] * 6
     assert final == [0, 2000]  # ungültige Angaben scrollen nichts
 
 

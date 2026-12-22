@@ -9,7 +9,7 @@ name: Docker-Images bauen
 #
 #   Push auf main (Quellen, VERSION, dieser Workflow)  ->  Tags: latest, sha-<kurz>
 #   Git-Tag vX.Y.Z                                     ->  Tags: X.Y.Z, X.Y, latest; danach GitHub-Release
-#   Pull Request (Quellen, VERSION)                    ->  nur bauen, nichts veröffentlichen
+#   Pull Request (Quellen, Tests, VERSION)             ->  nur bauen, nichts veröffentlichen
 #   Manuell (Actions -> Run workflow)                  ->  wie Push auf main
 #
 # Zuerst läuft eine schnelle Prüfung: Version und Tag müssen zusammenpassen, und der Playwright-Pin muss zum
@@ -37,6 +37,7 @@ on:
       - "editor/**"
       - "recorder/**"
       - "shared/**"
+      - "tests/**"
       - "requirements-dev.txt"
       - "VERSION"
       - "scripts/smoke_test.sh"

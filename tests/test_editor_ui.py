@@ -62,6 +62,7 @@ def test_create_save_reload_and_open(live, page):
     page.goto(url)
     page.fill("#token", TOKEN)
     page.click("text=Verbinden")
+    expect(page.locator("#overview")).to_be_visible()  # erst dann ist das Verbinden fertig
     expect(page.locator("#new-profile")).to_be_enabled()
 
     page.click("#new-profile")
@@ -101,6 +102,7 @@ def test_invalid_save_shows_server_errors(live, page):
     page.goto(url)
     page.fill("#token", TOKEN)
     page.click("text=Verbinden")
+    expect(page.locator("#overview")).to_be_visible()  # erst dann ist das Verbinden fertig
     expect(page.locator("#new-profile")).to_be_enabled()
     page.click("#new-profile")
     page.fill("#f-name", "kaputt")
@@ -211,6 +213,7 @@ def test_add_step_at_start_and_at_end(live, page):
     page.goto(url)
     page.fill("#token", TOKEN)
     page.click("text=Verbinden")
+    expect(page.locator("#overview")).to_be_visible()  # erst dann ist das Verbinden fertig
     expect(page.locator("#new-profile")).to_be_enabled()
     page.click("#new-profile")  # beginnt mit einem goto
     page.click("#add-step")  # oben: ganz an den Anfang
@@ -303,6 +306,7 @@ def test_if_block_button_indents_steps_and_blocks_marker_inside(live, page):
     page.goto(url)
     page.fill("#token", TOKEN)
     page.click("text=Verbinden")
+    expect(page.locator("#overview")).to_be_visible()  # erst dann ist das Verbinden fertig
     expect(page.locator("#new-profile")).to_be_enabled()
 
     page.click("#new-profile")
