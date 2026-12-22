@@ -6,6 +6,11 @@ Alle nennenswerten Änderungen stehen hier. Das Format folgt
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-22
+
+### Geändert
+- Technische Komponenten im Hintergrund wurden aktualisiert (playwright 1.65.2 → 1.66.1, fastapi 0.165.0 → 0.168.1, uvicorn 0.54.0 → 0.57.0, Basis-Image mcr.microsoft.com/playwright/python:v1.65.2-noble → mcr.microsoft.com/playwright/python:v1.66.1-noble).
+
 ## [1.3.1] - 2026-12-14
 
 ### Hinzugefügt
