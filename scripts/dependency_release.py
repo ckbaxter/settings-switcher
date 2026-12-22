@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """Bereitet ein Release vor, wenn sich seit dem letzten Tag nur Abhängigkeiten geändert haben.
 
-  python3 .github/dependency_release.py [--dry-run]
+  python3 scripts/dependency_release.py [--dry-run]
 
-Verglichen wird mit dem Tag v<VERSION>. Haben sich in den unten genannten requirements-Dateien
-Versionen oder in den Dockerfiles die Base Images (FROM) geändert, werden VERSION (Patch) und
-CHANGELOG.md angepasst. Einträge unter "Unreleased" wandern mit in die neue Version.
-Committen, taggen und bauen übernimmt der Workflow "Abhängigkeits-Release".
+Geprüft wird seit dem Tag der aktuellen Version (Datei VERSION), was ins Image wandert:
+  requirements.txt und Dockerfile (FROM) in runner/, editor/ und recorder/  → neues Patch-Release
 
-Übersprungen wird (mit Warnung), wenn die aktuelle Version noch keinen Tag hat oder sich im
-Image auch etwas anderes geändert hat: Das muss erst getestet und von Hand veröffentlicht werden.
+Passt etwas davon, werden die Patch-Version in VERSION erhöht und ein Abschnitt in CHANGELOG.md ergänzt.
+Committen, taggen und bauen übernimmt der Workflow „Abhängigkeits-Release“.
 
-Braucht die Git-Historie samt Tags. In GitHub Actions landet die neue Version in $GITHUB_OUTPUT.
+Übersprungen wird (mit Warnung), wenn die aktuelle Version noch keinen Tag hat, sich im Image auch etwas
+anderes als Abhängigkeitsversionen geändert hat oder unter [Unreleased] schon etwas steht: Das wird von Hand mit
+"make release" veröffentlicht.
+
+Braucht die Git-Historie samt Tags (actions/checkout mit fetch-depth: 0).
+In GitHub Actions landet die neue Version in $GITHUB_OUTPUT (version=…).
 """
 import argparse
 import os
@@ -21,10 +24,9 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-
-IMAGE_PATHS = ["runner", "editor", "recorder", "shared"]
-REQUIREMENTS = ["runner/requirements.txt", "editor/requirements.txt"]
-DOCKERFILES = ["runner/Dockerfile", "editor/Dockerfile", "recorder/Dockerfile"]
+REQUIREMENTS = ("runner/requirements.txt", "editor/requirements.txt")
+DOCKERFILES = ("runner/Dockerfile", "editor/Dockerfile", "recorder/Dockerfile")
+IMAGE_PATHS = ("runner", "editor", "recorder", "shared")  # was ins Image wandert (VERSION ändert sich nur mit einem Release)
 
 
 class Skip(Exception):
@@ -46,15 +48,15 @@ def requirement_changes(old, new):
             line = line.split("#")[0].strip()
             if not line:
                 continue
-            m = re.fullmatch(r"([A-Za-z0-9._\[\]-]+)\s*(?:==|>=|~=)\s*([A-Za-z0-9.+!*-]+)", line)
+            m = re.fullmatch(r"([A-Za-z0-9._\[\]-]+)==(\S+)", line)
             if not m:
-                raise Skip(f"Zeile in requirements nicht lesbar: {line}")
+                raise Skip(f"Zeile in requirements.txt ist keine feste Version: {line}")
             pins[m.group(1)] = m.group(2)
         return pins
 
     a, b = parse(old), parse(new)
     if a.keys() != b.keys():
-        raise Skip("in requirements wurden Pakete ergänzt oder entfernt")
+        raise Skip("in requirements.txt wurden Pakete ergänzt oder entfernt")
     return [f"{p} {a[p]} → {b[p]}" for p in b if a[p] != b[p]]
 
 
@@ -66,16 +68,16 @@ def dockerfile_changes(old, new):
 
     (old_images, old_rest), (new_images, new_rest) = split(old), split(new)
     if old_rest != new_rest or len(old_images) != len(new_images):
-        raise Skip("in einem Dockerfile wurde mehr als das Base Image geändert")
+        raise Skip("im Dockerfile wurde mehr als das Basis-Image geändert")
     return [f"Basis-Image {a} → {b}" for a, b in zip(old_images, new_images) if a != b]
 
 
 def dependency_changes(version):
     tag = f"v{version}"
     if not git("tag", "--list", tag).strip():
-        raise Skip(f"Tag {tag} fehlt – diese Version ist noch nicht veröffentlicht")
+        raise Skip(f"Tag {tag} fehlt, diese Version ist noch nicht veröffentlicht")
 
-    changed = set(git("diff", "--name-only", tag, "HEAD", "--", *IMAGE_PATHS).split())
+    changed = set(git("diff", "--name-only", tag, "HEAD", "--", *IMAGE_PATHS).splitlines())
     other = changed - set(REQUIREMENTS) - set(DOCKERFILES)
     if other:
         raise Skip(f"seit {tag} wurde auch geändert: {', '.join(sorted(other))}")
@@ -88,18 +90,15 @@ def dependency_changes(version):
     return list(dict.fromkeys(changes))  # gleiche Änderung in mehreren Dateien nur einmal
 
 
-def add_to_changelog(text, version, line, day):
-    """Macht aus "Unreleased" plus der Abhängigkeits-Zeile den Abschnitt der neuen Version."""
-    m = re.search(r"^## \[Unreleased\][^\n]*\n(.*?)(?=^## \[|\Z)", text, re.M | re.S)
+def add_entry(changelog, version, day, text):
+    """Neuer Versionsabschnitt direkt unter einem leeren [Unreleased]."""
+    m = re.search(r"^## \[Unreleased\][^\n]*\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S)
     if not m:
-        raise SystemExit("Fehler: CHANGELOG.md hat keinen Abschnitt '## [Unreleased]'")
-    body = m.group(1).strip()
-    if re.search(r"^### Geändert$", body, re.M):
-        body = re.sub(r"^### Geändert\n", lambda _: f"### Geändert\n{line}\n", body, count=1, flags=re.M)
-    else:
-        body = f"{body}\n\n### Geändert\n{line}".strip()
-    section = f"## [Unreleased]\n\n## [{version}] - {day}\n\n{body}\n\n"
-    return text[:m.start()] + section + text[m.end():]
+        raise Skip("Der Changelog hat keinen Abschnitt '## [Unreleased]'")
+    if m.group(1).strip():
+        raise Skip("unter [Unreleased] stehen schon Einträge")
+    entry = f"\n## [{version}] - {day}\n\n### Geändert\n- {text}\n\n"
+    return changelog[:m.start(1)] + entry + changelog[m.end(1):]
 
 
 def main():
@@ -110,21 +109,23 @@ def main():
     current = read("VERSION").strip()
     try:
         changes = dependency_changes(current)
+        if not changes:
+            print(f"Keine neuen Abhängigkeiten seit v{current}")
+            return
+        major, minor, patch = current.split(".")
+        version = f"{major}.{minor}.{int(patch) + 1}"
+        if git("tag", "--list", f"v{version}").strip():
+            raise Skip(f"Tag v{version} existiert schon")
+        text = f"Technische Komponenten im Hintergrund wurden aktualisiert ({', '.join(changes)})."
+        changelog = add_entry(read("CHANGELOG.md"), version, date.today().isoformat(), text)
     except Skip as e:
-        print(f"::warning::Kein Release: {e}")
-        return
-    if not changes:
-        print(f"Keine neuen Abhängigkeiten seit v{current}")
+        print(f"::warning::Kein Abhängigkeits-Release: {e}")
         return
 
-    major, minor, patch = current.split(".")
-    version = f"{major}.{minor}.{int(patch) + 1}"
-    line = f"- Abhängigkeiten aktualisiert: {', '.join(changes)}."
-    print(f"v{version}: {line[2:]}")
+    print(f"v{version}: {text}")
     if args.dry_run:
         return
 
-    changelog = add_to_changelog(read("CHANGELOG.md"), version, line, date.today().isoformat())
     (ROOT / "CHANGELOG.md").write_text(changelog, encoding="utf-8")
     (ROOT / "VERSION").write_text(version + "\n", encoding="utf-8")
 

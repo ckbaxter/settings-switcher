@@ -6,7 +6,8 @@
 # dieselbe Version haben. In getrennten PRs könnte nur eine Hälfte gemerged werden.
 # tests/test_versions.py prüft diese Kopplung (der Workflow docker-image.yml führt den Test ebenfalls aus);
 # vor dem Merge `python3 -m pytest` laufen lassen.
-# Der Pull Request baut die Images zur Prüfung (docker-image.yml), veröffentlicht wird erst nach dem Merge.
+# Der Pull Request baut die Images zur Prüfung (docker-image.yml). Gemergte Updates veröffentlicht
+# dependency-release.yml.
 version: 2
 
 multi-ecosystem-groups:
@@ -30,10 +31,11 @@ updates:
     patterns:
       - "*"
     multi-ecosystem-group: "abhaengigkeiten"
-    # Neue Releases ein paar Tage liegen lassen: Das Playwright-Image erscheint
-    # nicht immer am selben Tag wie das PyPI-Paket. Sicherheitsupdates sind davon ausgenommen.
+    # Neue Versionen erst nach 7 Tagen, Sicherheitsupdates sofort. Playwright ausgenommen: Das Image unten kommt
+    # ohne Wartezeit, und beide müssen dieselbe Version haben.
     cooldown:
-      default-days: 5
+      default-days: 7
+      exclude: ["playwright"]
 
   - package-ecosystem: "docker"
     directories:
@@ -43,8 +45,10 @@ updates:
     patterns:
       - "*"
     multi-ecosystem-group: "abhaengigkeiten"
+    # Ausdrücklich ohne Wartezeit (ohne Angabe gelten 3 Tage): Das Tag python:X.Y-slim wird laufend neu gebaut und
+    # gilt sonst fast immer als zu neu.
     cooldown:
-      default-days: 5
+      default-days: 0
 
   # Actions im Workflow (.github/workflows/)
   - package-ecosystem: "github-actions"
@@ -53,4 +57,4 @@ updates:
       - "*"
     multi-ecosystem-group: "abhaengigkeiten"
     cooldown:
-      default-days: 5
+      default-days: 7

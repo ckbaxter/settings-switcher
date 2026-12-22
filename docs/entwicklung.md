@@ -65,7 +65,7 @@ der GitHub Container Registry (`<owner>` ist der GitHub-Benutzer oder die Organi
 | Manuell (Actions → Run workflow) | wie Push auf `main` |
 
 Vor dem Bauen prüft der Workflow, dass der Playwright-Pin zum Playwright-Image in den Dockerfiles passt
-(`tests/test_versions.py`). Gebaut wird für `linux/amd64`. Änderungen an der Doku, am Makefile, an den READMEs oder an
+(`tests/test_versions.py`), führt alle Tests aus und startet jedes Image einmal. Gebaut wird für `linux/amd64`. Änderungen an der Doku, am Makefile, an den READMEs oder an
 `tests/` lösen keinen Build aus.
 
 Ein neu angelegtes Paket ist zunächst **privat**, auch bei einem öffentlichen Repo. Soll es ohne Anmeldung ladbar sein,
@@ -76,12 +76,13 @@ die Sichtbarkeit in den Paket-Einstellungen auf GitHub ändern.
 Dependabot (`.github/dependabot.yml`) prüft montags die pip-Pins, die Docker-Images und die GitHub Actions im Workflow und
 öffnet höchstens einen gemeinsamen Pull Request pro Woche. Gemeinsam deshalb, weil Playwright-Pin
 (`runner/requirements.txt`, `requirements-dev.txt`) und Playwright-Image (`FROM` in `runner/Dockerfile` und
-`recorder/Dockerfile`) dieselbe Version haben müssen; `tests/test_versions.py` prüft das. Neue Releases wartet Dependabot
-fünf Tage ab (Cooldown), weil das Playwright-Image nicht immer am selben Tag wie das PyPI-Paket erscheint.
+`recorder/Dockerfile`) dieselbe Version haben müssen; `tests/test_versions.py` prüft das. Neue Versionen
+schlägt Dependabot erst nach 7 Tagen vor, Sicherheitsupdates und Docker-Images sofort. Das Playwright-Paket ist von der
+Wartezeit ausgenommen, damit es zum Image passt.
 
 Vor dem Merge: `python3 -m pytest`. Pull Requests, die Quellen oder die Dockerfiles berühren, bauen die Images zur Prüfung
-(ohne Veröffentlichung). Nach dem Zusammenführen veröffentlicht der Workflow das neue `latest`. Dependabot ändert den
-`CHANGELOG.md` nicht; wer einen Eintrag will, ergänzt ihn von Hand unter „Unreleased“.
+(ohne Veröffentlichung). Nach dem Zusammenführen veröffentlicht der Workflow das neue `latest`. Den Eintrag im
+`CHANGELOG.md` schreibt das Abhängigkeits-Release (unten); ein eigener Eintrag unter „Unreleased“ hält es an.
 
 ## Versionierung und Releases
 
@@ -124,9 +125,9 @@ Vor dem Merge: `python3 -m pytest`. Pull Requests, die Quellen oder die Dockerfi
 Gemergte Dependabot-Updates veröffentlicht der Workflow
 [`dependency-release.yml`](../.github/workflows/dependency-release.yml) selbst: montags um 17:17 UTC oder per
 *Actions → Abhängigkeits-Release → Run workflow* (mit Option für einen Probelauf). Er erhöht die Patch-Version,
-ergänzt den CHANGELOG (vorhandene Einträge unter „Unreleased“ wandern mit), taggt und startet den Image-Build samt
-GitHub-Release. Wurde seit dem letzten Tag im Image mehr geändert als Versionen und Base Images, tut er nichts und
-schreibt eine Warnung; dann wie gewohnt mit `make release`.
+ergänzt den CHANGELOG, führt Tests und Starttest aus, taggt und startet den Image-Build samt
+GitHub-Release. Stehen unter „Unreleased“ schon Einträge oder wurde seit dem letzten Tag im Image mehr geändert als
+Versionen und Basis-Images, tut er nichts und schreibt eine Warnung; dann wie gewohnt mit `make release`.
 
 ## Regeln für Änderungen
 

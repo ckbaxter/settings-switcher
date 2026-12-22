@@ -12,8 +12,10 @@ name: Docker-Images bauen
 #   Pull Request (Quellen, VERSION)                    ->  nur bauen, nichts veröffentlichen
 #   Manuell (Actions -> Run workflow)                  ->  wie Push auf main
 #
-# Vor dem Bauen läuft eine schnelle Prüfung: Version und Tag müssen zusammenpassen, und der
-# Playwright-Pin muss zum Playwright-Image in den Dockerfiles passen (tests/test_versions.py).
+# Zuerst läuft eine schnelle Prüfung: Version und Tag müssen zusammenpassen, und der Playwright-Pin muss zum
+# Playwright-Image in den Dockerfiles passen (tests/test_versions.py). Danach folgen alle Tests und der Starttest;
+# erst wenn sie grün sind, werden die Images veröffentlicht. Gemergte Dependabot-Updates veröffentlicht
+# dependency-release.yml.
 
 on:
   push:
@@ -26,6 +28,7 @@ on:
       - "shared/**"
       - "requirements-dev.txt"
       - "VERSION"
+      - "scripts/smoke_test.sh"
       - ".github/workflows/docker-image.yml"
       - ".github/release_notes.py"
   pull_request:
@@ -36,6 +39,7 @@ on:
       - "shared/**"
       - "requirements-dev.txt"
       - "VERSION"
+      - "scripts/smoke_test.sh"
       - ".github/workflows/docker-image.yml"
       - ".github/release_notes.py"
   workflow_dispatch:
@@ -44,6 +48,9 @@ on:
 concurrency:
   group: docker-image-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   pruefen:
@@ -55,7 +62,9 @@ jobs:
 
     steps:
       - name: Repo auschecken
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Version bestimmen
         id: ver
@@ -73,8 +82,35 @@ jobs:
           "${RUNNER_TEMP}/venv/bin/pip" install --quiet pytest
           "${RUNNER_TEMP}/venv/bin/python" -m pytest tests/test_versions.py
 
-  build:
+  test:
     needs: pruefen
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repo auschecken
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Python einrichten
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+
+      - name: Tests ausführen
+        run: |
+          pip install -r requirements-dev.txt
+          python -m playwright install --with-deps chromium
+          python -m pytest
+
+      - name: Images bauen und Starttest
+        run: |
+          for NAME in runner editor recorder; do
+            docker build --pull -t "smoke:$NAME" -f "$NAME/Dockerfile" .
+          done
+          scripts/smoke_test.sh smoke:runner smoke:editor smoke:recorder
+
+  build:
+    needs: [pruefen, test]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -97,14 +133,16 @@ jobs:
 
     steps:
       - name: Repo auschecken
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Buildx einrichten
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Bei ghcr.io anmelden
         if: github.event_name != 'pull_request'
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -112,7 +150,7 @@ jobs:
 
       - name: Image-Tags festlegen
         id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ghcr.io/${{ github.repository }}-${{ matrix.name }}
           tags: |
@@ -126,7 +164,7 @@ jobs:
             org.opencontainers.image.version=${{ needs.pruefen.outputs.version }}
 
       - name: Image bauen und veröffentlichen
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           # Build-Kontext ist das Repo-Root (die Dockerfiles kopieren shared/ und runner/ bzw. editor/).
           context: .
@@ -148,7 +186,9 @@ jobs:
 
     steps:
       - name: Repo auschecken
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: GitHub-Release anlegen
         env:
