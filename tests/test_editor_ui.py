@@ -57,6 +57,24 @@ def test_wrong_token_shows_error(live, page):
     assert page.is_disabled("#new-profile")
 
 
+def test_neues_profil_bleibt_offen_bei_langsamer_profilliste(live, page):
+    url, _ = live
+    page.add_init_script("""
+        const original = window.fetch;
+        window.fetch = async (url, options) => {
+            if (String(url).endsWith("/api/profiles")) await new Promise((r) => setTimeout(r, 600));
+            return original(url, options);
+        };
+    """)
+    page.goto(url)
+    page.fill("#token", TOKEN)
+    page.click("text=Verbinden")
+    page.click("#new-profile")  # wartet, bis der Knopf aktiv ist
+    page.wait_for_timeout(1000)  # die Liste ist jetzt sicher geladen
+    expect(page.locator("#editor")).to_be_visible()
+    expect(page.locator("#overview")).to_be_hidden()
+
+
 def test_create_save_reload_and_open(live, page):
     url, profiles = live
     page.goto(url)

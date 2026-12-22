@@ -680,13 +680,14 @@
       /* Speichern ist nur eine Bequemlichkeit */
     }
     ops = res.data;
-    $("new-profile").disabled = false;
+    $("new-profile").disabled = true; // erst mit der Übersicht frei, sonst verdeckt sie ein eben geöffnetes neues Profil
     $("editor").hidden = true;
     showConnected(true);
     say([]);
     await initRecorder();
     await loadList(null);
     showOverview();
+    $("new-profile").disabled = false;
   }
 
   async function validate() {
